@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Toques na mesa</title>
+<style>
+  body{margin:0;min-height:100vh;background:#061318;color:#dff6fb;font:16px/1.5 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:20px;text-align:center}
+  button{font:inherit;font-size:18px;padding:14px 28px;border-radius:30px;border:0;background:#3ee6ff;color:#04242b;font-weight:600}
+  #orb{width:160px;height:160px;border-radius:50%;background:radial-gradient(#fff,#3ee6ff 40%,transparent 70%);transition:transform .12s}
+  #bar{width:80%;max-width:320px;height:8px;background:#14404b;border-radius:4px;overflow:hidden}
+  #lvl{height:100%;width:0;background:#ffb238}
+  #out{min-height:3em;font-size:20px}
+  small{color:#7fa9b3}
+</style>
+</head>
+<body>
+  <div id="orb"></div>
+  <div id="out">Pousa o telemóvel na mesa e carrega em Ativar.</div>
+  <div id="bar"><div id="lvl"></div></div>
+  <button id="go">Ativar</button>
+  <small>1 toque: acordar · 2 toques: horas · 3 toques: dormir</small>
+
+<script>
+// table-taps.js
+// Deteta toques na mesa onde o telemóvel está pousado, pelo acelerómetro.
+// Dá 1, 2 ou 3 toques seguidos e recebes o padrão para ligar a comandos do teu assistente.
+//
+// Uso:
+//   const taps = new TableTaps({
+//     onPattern: n => console.log('padrão de', n, 'toques'),
+//     onTap: info => console.log('toque', info.strength)
+//   });
+//   botao.onclick = () => taps.start();   // TEM de ser chamado a partir de um clique (iOS)
+//
+// Requisitos: página servida por HTTPS (ou localhost). Telemóvel pousado de costas na mesa.
+
+class TableTaps {
+  constructor(opts = {}) {
+    this.onTap = opts.onTap || (() => {});
+    this.onPattern = opts.onPattern || (() => {});
+    this.onLevel = opts.onLevel || null;      // para mostrar o sinal ao vivo (debug)
+    this.threshold = opts.threshold || 0.6;   // m/s², ajustado pela calibração
+    this.patternGap = opts.patternGap || 400; // ms máximos entre toques do mesmo padrão
+    this.refractory = opts.refractory || 110; // ms a ignorar depois de um toque (eco da vibração)
+    this.maxTaps = opts.maxTaps || 3;
+
+    this._base = 0;          // filtro passa-baixo para tirar a gravidade, se preciso
+    this._lastTap = 0;
+    this._count = 0;
+    this._timer = null;
+    this._running = false;
+    this._calib = null;
+    this._handler = e => this._onMotion(e);
+  }
+
+  async start() {
+    if (this._running) return true;
+    const DM = window.DeviceMotionEvent;
+    if (!DM) throw new Error('Este browser não dá acesso ao acelerómetro.');
+    // iOS 13+: pede autorização, só funciona dentro de um clique
+    if (typeof DM.requestPermission === 'function') {
+      const r = await DM.requestPermission();
+      if (r !== 'granted') throw new Error('Autorização de movimento recusada.');
+    }
+    window.addEventListener('devicemotion', this._handler);
+    this._running = true;
+    return true;
+  }
+
+  stop() {
+    window.removeEventListener('devicemotion', this._handler);
+    this._running = false;
+    clearTimeout(this._timer);
+  }
+
+  // Mede o ruído durante uns segundos com a mesa quieta e ajusta o limiar.
+  calibrate(ms = 2500) {
+    return new Promise(resolve => {
+      this._calib = [];
+      setTimeout(() => {
+        const s = this._calib.sort((a, b) => a - b);
+        this._calib = null;
+        if (!s.length) return resolve(this.threshold);
+        const p95 = s[Math.floor(s.length * 0.95)];
+        this.threshold = Math.max(0.25, p95 * 3.5);
+        resolve(this.threshold);
+      }, ms);
+    });
+  }
+
+  _onMotion(e) {
+    let z;
+    const a = e.acceleration;
+    if (a && a.z != null) {
+      z = a.z; // já sem gravidade
+    } else {
+      const g = e.accelerationIncludingGravity;
+      if (!g || g.z == null) return;
+      this._base = this._base * 0.9 + g.z * 0.1; // tira a gravidade à mão
+      z = g.z - this._base;
+    }
+    const level = Math.abs(z);
+    if (this.onLevel) this.onLevel(level, this.threshold);
+    if (this._calib) { this._calib.push(level); return; }
+
+    const now = performance.now();
+    if (level < this.threshold || now - this._lastTap < this.refractory) return;
+    this._lastTap = now;
+
+    this._count = Math.min(this._count + 1, this.maxTaps);
+    this.onTap({ strength: +(level / this.threshold).toFixed(2), count: this._count });
+
+    clearTimeout(this._timer);
+    this._timer = setTimeout(() => {
+      const n = this._count;
+      this._count = 0;
+      this.onPattern(n);
+    }, this.patternGap);
+  }
+}
+
+if (typeof module !== 'undefined') module.exports = TableTaps;
+
+</script>
+<script>
+const out = document.getElementById('out');
+const orb = document.getElementById('orb');
+const lvl = document.getElementById('lvl');
+let awake = false;
+
+function falar(t) {
+  out.textContent = t;
+  try {
+    const u = new SpeechSynthesisUtterance(t);
+    u.lang = 'pt-PT';
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
+// Aqui ligas os padrões aos comandos do teu Jarvis
+const comandos = {
+  1: () => { awake = true; falar('Às ordens.'); },
+  2: () => {
+    if (!awake) return;
+    const h = new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+    falar('São ' + h + '.');
+  },
+  3: () => { awake = false; falar('Em modo de espera.'); }
+};
+
+const taps = new TableTaps({
+  onTap: () => {
+    orb.style.transform = 'scale(1.25)';
+    setTimeout(() => orb.style.transform = '', 120);
+  },
+  onPattern: n => (comandos[n] || (() => {}))(),
+  onLevel: (v, t) => { lvl.style.width = Math.min(100, v / t * 50) + '%'; }
+});
+
+document.getElementById('go').onclick = async () => {
+  try {
+    await taps.start();
+    falar('A calibrar. Não toques na mesa.');
+    const t = await taps.calibrate(2500);
+    falar('Pronto. Dá um toque na mesa.');
+    console.log('limiar', t);
+    document.getElementById('go').hidden = true;
+  } catch (e) {
+    out.textContent = e.message;
+  }
+};
+</script>
+</body>
+</html>
