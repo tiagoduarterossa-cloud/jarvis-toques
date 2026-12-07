@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#02090c">
+<title>J.A.R.V.I.S. // TAP-OS</title>
+<style>
+:root{
+  --bg:#02090c; --panel:rgba(8,32,40,.55); --line:#0f3d48; --cy:#3ee6ff; --cy2:#9df3ff;
+  --am:#ffb238; --rd:#ff4d5e; --gr:#5dffa1; --dim:#5d8a94; --txt:#d4f6fc;
+  --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:13px/1.45 var(--mono);overflow-x:hidden}
+body{background:
+  radial-gradient(ellipse at 50% 30%,rgba(62,230,255,.08),transparent 60%),
+  repeating-linear-gradient(0deg,rgba(62,230,255,.025) 0 1px,transparent 1px 3px),var(--bg)}
+button,select,input{font:inherit;color:inherit}
+.hud{max-width:1280px;margin:0 auto;padding:12px 14px 40px;display:grid;gap:12px;
+  grid-template-columns:minmax(300px,1fr) minmax(320px,1.15fr);grid-template-areas:"top top" "core right" "cfg cfg"}
+@media(max-width:820px){.hud{grid-template-columns:1fr;grid-template-areas:"top" "core" "right" "cfg"}}
+header{grid-area:top;display:flex;flex-wrap:wrap;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.brand{font-size:15px;letter-spacing:.35em;color:var(--cy);text-shadow:0 0 12px rgba(62,230,255,.6)}
+.brand b{color:var(--am);letter-spacing:.1em}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.chip{border:1px solid var(--line);padding:2px 8px;border-radius:3px;color:var(--dim);font-size:11px;white-space:nowrap}
+.chip i{font-style:normal;color:var(--cy2)}
+.chip.on{border-color:var(--cy);color:var(--cy)}
+.chip.warn{border-color:var(--am);color:var(--am)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:4px;position:relative;padding:10px 12px;backdrop-filter:blur(3px)}
+.panel::before,.panel::after{content:"";position:absolute;width:10px;height:10px;border:solid var(--cy);opacity:.7}
+.panel::before{top:-1px;left:-1px;border-width:1px 0 0 1px}
+.panel::after{bottom:-1px;right:-1px;border-width:0 1px 1px 0}
+.ttl{font-size:10px;letter-spacing:.3em;color:var(--dim);margin-bottom:6px;display:flex;justify-content:space-between}
+.core{grid-area:core;display:flex;flex-direction:column;align-items:center;gap:10px}
+#reactor{width:100%;max-width:420px;aspect-ratio:1;cursor:pointer;touch-action:manipulation}
+#say{min-height:2.8em;text-align:center;font-size:16px;color:var(--cy2);max-width:420px}
+#heard{min-height:1.4em;color:var(--am);font-size:12px;text-align:center}
+.btn{background:transparent;border:1px solid var(--cy);color:var(--cy);padding:10px 22px;letter-spacing:.25em;border-radius:3px;cursor:pointer;text-transform:uppercase}
+.btn:hover{background:rgba(62,230,255,.12)}
+.btn.sm{padding:4px 10px;letter-spacing:.1em;font-size:11px}
+.btn.am{border-color:var(--am);color:var(--am)}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.right{grid-area:right;display:flex;flex-direction:column;gap:12px;min-width:0}
+canvas.scope{width:100%;height:150px;display:block}
+#timeline{position:relative;height:74px;border-top:1px dashed var(--line);margin-top:4px}
+#tlcode{position:absolute;right:4px;top:4px;font-size:26px;color:var(--am);text-shadow:0 0 10px rgba(255,178,56,.5)}
+#tlinfo{position:absolute;left:4px;top:4px;color:var(--dim);font-size:11px}
+.dot{position:absolute;bottom:14px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--cy);box-shadow:0 0 10px var(--cy)}
+.dot.st{background:var(--am);box-shadow:0 0 12px var(--am);width:16px;height:16px;margin-left:-8px;bottom:12px}
+.gap{position:absolute;bottom:32px;font-size:10px;color:var(--dim);transform:translateX(-50%)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.stat{border:1px solid var(--line);padding:4px 6px}
+.stat span{display:block;font-size:9px;letter-spacing:.2em;color:var(--dim)}
+.stat b{font-weight:400;color:var(--cy2);font-size:14px}
+#log{height:170px;overflow:auto;font-size:11px;color:var(--dim);white-space:pre-wrap;word-break:break-word}
+#log .t{color:#2f6370}#log .i{color:var(--cy2)}#log .w{color:var(--am)}#log .e{color:var(--rd)}#log .ok{color:var(--gr)}
+.cfg{grid-area:cfg}
+.tabs{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}
+.tabs button{background:none;border:1px solid var(--line);color:var(--dim);padding:5px 12px;cursor:pointer;letter-spacing:.15em;font-size:11px}
+.tabs button.a{color:var(--cy);border-color:var(--cy)}
+.tab{display:none}.tab.a{display:block}
+table{width:100%;border-collapse:collapse}
+td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}
+th{font-size:10px;letter-spacing:.2em;color:var(--dim)}
+td.code{color:var(--am);font-size:16px;width:90px}
+select,input[type=text]{background:#04171c;border:1px solid var(--line);padding:5px 6px;border-radius:2px;max-width:100%}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 20px}
+label.sl{display:block}
+label.sl div{display:flex;justify-content:space-between;color:var(--dim);font-size:11px}
+label.sl div i{font-style:normal;color:var(--cy2)}
+input[type=range]{width:100%;accent-color:var(--cy)}
+.hint{color:var(--dim);font-size:11px;margin:6px 0}
+.kbd{border:1px solid var(--line);padding:0 5px;border-radius:2px;color:var(--cy2)}
+#boot{position:fixed;inset:0;background:var(--bg);z-index:9;padding:24px;font-size:12px;color:var(--cy);overflow:hidden;white-space:pre-wrap;transition:opacity .6s}
+#boot.out{opacity:0;pointer-events:none}
+.learnbox{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pips{display:flex;gap:6px}.pips span{width:14px;height:14px;border:1px solid var(--am);border-radius:50%}.pips span.f{background:var(--am)}
+</style>
+</head>
+<body>
+<div id="boot"></div>
+
+<div class="hud">
+  <header>
+    <div class="brand">J.A.R.V.I.S. <b>TAP-OS 2.0</b></div>
+    <div class="chips">
+      <div class="chip" id="cSrc">SENSOR <i>—</i></div>
+      <div class="chip" id="cHz">FS <i>— Hz</i></div>
+      <div class="chip" id="cState">ESTADO <i>OFFLINE</i></div>
+      <div class="chip" id="cLock">WAKE-LOCK <i>—</i></div>
+      <div class="chip" id="cClock"><i>--:--:--</i></div>
+      <div class="chip" id="cWatch" hidden>⏱ <i>0:00</i></div>
+      <div class="chip warn" id="cTimer" hidden>⏳ <i>0:00</i></div>
+    </div>
+  </header>
+
+  <section class="core panel">
+    <div class="ttl" style="width:100%"><span>NÚCLEO</span><span id="coreInfo">aguardar ativação</span></div>
+    <canvas id="reactor"></canvas>
+    <div id="say">Pousa o telemóvel de costas na mesa e inicia o sistema.</div>
+    <div id="heard"></div>
+    <div class="row">
+      <button class="btn" id="go">Iniciar sistema</button>
+      <button class="btn am" id="sim">Modo simulação</button>
+    </div>
+    <div class="hint" style="text-align:center">
+      Sem telemóvel? Simulação: <span class="kbd">espaço</span> = toque, <span class="kbd">shift+espaço</span> = toque forte, ou clica no núcleo.
+    </div>
+  </section>
+
+  <section class="right">
+    <div class="panel">
+      <div class="ttl"><span>SINAL // |a| FILTRADO (PASSA-ALTO 1.5 Hz)</span><span id="scopeInfo"></span></div>
+      <canvas class="scope" id="scope"></canvas>
+      <div id="timeline"><div id="tlinfo">último padrão</div><div id="tlcode">—</div></div>
+    </div>
+    <div class="panel">
+      <div class="ttl"><span>TELEMETRIA DSP</span><span id="dspMode">limiar adaptativo mediana+MAD</span></div>
+      <div class="stats">
+        <div class="stat"><span>RUÍDO</span><b id="sNoise">—</b></div>
+        <div class="stat"><span>LIMIAR</span><b id="sThr">—</b></div>
+        <div class="stat"><span>PICO</span><b id="sPeak">—</b></div>
+        <div class="stat"><span>SNR</span><b id="sSnr">—</b></div>
+        <div class="stat"><span>TOQUES</span><b id="sTaps">0</b></div>
+        <div class="stat"><span>PADRÕES</span><b id="sPat">0</b></div>
+        <div class="stat"><span>REJEITADOS</span><b id="sRej">0</b></div>
+        <div class="stat"><span>LATÊNCIA</span><b id="sLat">—</b></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ttl"><span>CONSOLA</span><span><button class="btn sm" id="clr">limpar</button></span></div>
+      <div id="log"></div>
+    </div>
+  </section>
+
+  <section class="cfg panel">
+    <div class="tabs">
+      <button data-t="tMap" class="a">MAPEAMENTO</button>
+      <button data-t="tLearn">APRENDER RITMO</button>
+      <button data-t="tTune">AFINAÇÃO</button>
+      <button data-t="tVoice">VOZ</button>
+      <button data-t="tHelp">COMO FUNCIONA</button>
+    </div>
+
+    <div class="tab a" id="tMap">
+      <div class="hint">Código do padrão: grupos de toques separados por pausa. <b style="color:var(--am)">2·1</b> = toc-toc … toc. <b style="color:var(--am)">1!</b> = um toque forte (murro). Enquanto dorme, só o padrão de despertar é ouvido.</div>
+      <table><thead><tr><th>PADRÃO</th><th>AÇÃO</th></tr></thead><tbody id="mapBody"></tbody></table>
+    </div>
+
+    <div class="tab" id="tLearn">
+      <div class="hint">Ensina um ritmo teu (ex.: o início de uma música). Repete-o 3 vezes. O sistema guarda o perfil temporal normalizado e reconhece-o por distância entre intervalos, independentemente do andamento. Mínimo 3 toques.</div>
+      <div class="learnbox">
+        <input type="text" id="lName" placeholder="nome do ritmo" maxlength="24">
+        <select id="lAct"></select>
+        <button class="btn sm" id="lGo">Gravar 3×</button>
+        <div class="pips" id="lPips"><span></span><span></span><span></span></div>
+        <span id="lMsg" class="hint"></span>
+      </div>
+      <table style="margin-top:10px"><thead><tr><th>RITMO</th><th>TOQUES</th><th>PERFIL</th><th>AÇÃO</th><th></th></tr></thead><tbody id="tplBody"></tbody></table>
+    </div>
+
+    <div class="tab" id="tTune">
+      <div class="grid2">
+        <label class="sl"><div>Sensibilidade <i id="vSens"></i></div><input type="range" id="sens" min="1" max="10" step="1"></label>
+        <label class="sl"><div>Fim do padrão após (ms) <i id="vGap"></i></div><input type="range" id="gap" min="300" max="1200" step="25"></label>
+        <label class="sl"><div>Toque forte se pico ≥ toque típico × <i id="vStrong"></i></div><input type="range" id="strong" min="1.5" max="4" step="0.1"></label>
+        <label class="sl"><div>Refratário (ms) <i id="vRef"></i></div><input type="range" id="ref" min="60" max="250" step="10"></label>
+        <label class="sl"><div>Adormecer após inatividade (s, 0 = nunca) <i id="vSleep"></i></div><input type="range" id="sleep" min="0" max="300" step="10"></label>
+        <label class="sl"><div>Padrão de despertar</div><select id="wake"></select></label>
+      </div>
+      <div class="row" style="justify-content:flex-start;margin-top:10px">
+        <button class="btn sm" id="exp">Copiar config (JSON)</button>
+        <button class="btn sm" id="imp">Colar config</button>
+        <button class="btn sm am" id="rst">Repor fábrica</button>
+      </div>
+    </div>
+
+    <div class="tab" id="tVoice">
+      <div class="grid2">
+        <label class="sl"><div>Voz de resposta</div><select id="voiceSel"></select></label>
+        <label class="sl"><div>Velocidade <i id="vRate"></i></div><input type="range" id="rate" min="0.7" max="1.4" step="0.05"></label>
+      </div>
+      <div class="hint">Depois de acordar, o padrão de "ouvir" abre o microfone. Exemplos: «que horas são», «que dia é hoje», «como está o tempo», «temporizador de 10 minutos», «cronómetro», «bateria», «vai dormir». Também podes escrever:</div>
+      <div class="learnbox"><input type="text" id="typed" placeholder="escreve um comando e Enter" style="flex:1;min-width:200px"></div>
+    </div>
+
+    <div class="tab" id="tHelp">
+      <div class="hint" style="font-size:12px;line-height:1.7">
+        <b style="color:var(--cy)">Pipeline</b>: DeviceMotion (3 eixos) → passa-alto de 1ª ordem por eixo (tira gravidade e deriva) → módulo |a| → estimativa robusta do ruído (mediana + MAD sobre ~3 s, só com a mesa quieta) → limiar = mediana + k·1.4826·MAD → detetor de onset com janela de pico de 45 ms → período refratário desde o início do impacto → seguidor de envolvente com τ aprendido da tua mesa (mede o decaimento de cada toque isolado; um salto 2× acima do decaimento esperado é um impacto novo, mesmo durante a ressonância) → classificador de manuseamento (energia acima do limiar &gt; 400 ms = pegaste no telemóvel, sequência anulada).<br>
+        <b style="color:var(--cy)">Ritmo</b>: intervalos entre toques; uma pausa &gt; max(330 ms, 1.7 × menor intervalo) separa grupos. Ritmos aprendidos: intervalos normalizados pela duração total, comparados por erro absoluto médio (tolerância 0.09) e razão de andamento 0.55–1.8.<br>
+        <b style="color:var(--cy)">Anti-auto-disparo</b>: enquanto o sistema fala ou apita, o detetor fica surdo. Sem isto o altifalante faz vibrar o telemóvel e ele "ouve-se" a si próprio.<br>
+        <b style="color:var(--cy)">Limites reais</b>: o browser só dá o acelerómetro com a página aberta e o ecrã ligado (por isso o wake-lock). No iPhone exige HTTPS e um toque no botão para dar autorização. A amostragem anda pelos 60 Hz no iOS e 100–200 Hz no Android, por isso mesas muito macias ou toques muito longe do telemóvel falham, e em mesas que ressoam muito (vidro, tampos finos) rufos abaixo de ~150 ms entre toques confundem-se com o eco.
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+'use strict';
+/* =========================================================================
+   0. utilidades
+   ========================================================================= */
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmt2 = n => String(n).padStart(2, '0');
+const mmss = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + fmt2(s % 60); };
+function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+/* =========================================================================
+   1. configuração persistente
+   ========================================================================= */
+const DEFAULTS = {
+  sens: 7, endGap: 550, strong: 2.2, refractory: 100, autoSleep: 90, wake: '2',
+  voice: '', rate: 1.05,
+  map: { '1': 'ouvir', '2': 'horas', '3': 'dormir', '4': 'timer5', '1·1': 'estado', '1·2': 'crono', '2·1': 'meteo', '2·2': 'data', '1!': 'silencio' },
+  templates: []
+};
+const CODES = ['1', '2', '3', '4', '5', '1·1', '1·2', '2·1', '2·2', '1·1·1', '3·1', '1·3', '1!'];
+let cfg = loadCfg();
+function loadCfg() {
+  try { const c = JSON.parse(localStorage.getItem('tapos.cfg') || '{}'); return { ...DEFAULTS, ...c, map: { ...DEFAULTS.map, ...(c.map || {}) }, templates: c.templates || [] }; }
+  catch { return structuredClone(DEFAULTS); }
+}
+const saveCfg = () => localStorage.setItem('tapos.cfg', JSON.stringify(cfg));
+
+/* =========================================================================
+   2. consola
+   ========================================================================= */
+const logEl = $('#log');
+function log(msg, cls = '') {
+  const d = new Date();
+  const line = document.createElement('div');
+  line.innerHTML = `<span class="t">${fmt2(d.getHours())}:${fmt2(d.getMinutes())}:${fmt2(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')}</span> <span class="${cls}"></span>`;
+  line.lastChild.textContent = msg;
+  logEl.appendChild(line);
+  while (logEl.children.length > 120) logEl.firstChild.remove();
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+/* =========================================================================
+   3. motor de deteção de toques (DSP)
+   ========================================================================= */
+class TapEngine {
+  constructor() {
+    this.ls = {};
+    this.reset();
+  }
+  reset() {
+    this.prev = null; this.hp = [0, 0, 0];
+    this.ring = new Float32Array(300); this.ri = 0; this.rn = 0; this.nCalc = 0;
+    this.med = 0.02; this.mad = 0.01; this.thr = 0.3;
+    this.state = 'idle'; this.ev = null; this.lastCommit = -1e9; this.lastOnset = -1e9; this.quietSince = 0;
+    this.seq = []; clearTimeout(this.endTimer);
+    this.deafUntil = 0; this.warmupUntil = 0;
+    this.level = 0; this.rateN = 0; this.rateT = 0; this.hz = 0;
+    this.peaks = []; this.env = 0; this.taus = [];
+  }
+  // constante de decaimento da mesa (ms), aprendida dos toques isolados
+  get tau() {
+    if (this.taus.length < 2) return 55;
+    const s = [...this.taus].sort((a, b) => a - b); return s[s.length >> 1];
+  }
+  // amplitude típica dos teus toques (mediana dos últimos 15 toques normais)
+  get typical() {
+    if (this.peaks.length < 3) return this.thr * 6;
+    const s = [...this.peaks].sort((a, b) => a - b); return s[s.length >> 1];
+  }
+  on(n, f) { (this.ls[n] ||= []).push(f); }
+  emit(n, ...a) { (this.ls[n] || []).forEach(f => f(...a)); }
+  deafen(ms) { this.deafUntil = Math.max(this.deafUntil, performance.now() + ms); }
+  get deaf() { return performance.now() < this.deafUntil; }
+
+  get K() { return 16.5 - cfg.sens * 1.25; } // sens 7 -> k = 7.75
+
+  sample(t, x, y, z) {
+    // taxa de amostragem
+    this.rateN++;
+    if (t - this.rateT > 1000) { this.hz = this.rateN * 1000 / (t - this.rateT); this.rateN = 0; this.rateT = t; }
+    if (!this.prev) { this.prev = { t, v: [x, y, z] }; return; }
+    const dt = clamp((t - this.prev.t) / 1000, 0.002, 0.1);
+    const RC = 1 / (2 * Math.PI * 1.5), a = RC / (RC + dt);
+    const v = [x, y, z];
+    for (let i = 0; i < 3; i++) this.hp[i] = a * (this.hp[i] + v[i] - this.prev.v[i]);
+    this.prev = { t, v };
+    const m = Math.hypot(this.hp[0], this.hp[1], this.hp[2]);
+    this.level = m;
+
+    // estatística robusta do ruído, só com a mesa quieta
+    if (this.state === 'idle' && t - this.lastCommit > 450 && !this.deaf) {
+      this.ring[this.ri] = m; this.ri = (this.ri + 1) % this.ring.length; this.rn = Math.min(this.rn + 1, this.ring.length);
+      if (++this.nCalc % 10 === 0 && this.rn >= 30) {
+        const s = Array.from(this.ring.subarray(0, this.rn)).sort((p, q) => p - q);
+        this.med = s[s.length >> 1];
+        const d = s.map(q => Math.abs(q - this.med)).sort((p, q) => p - q);
+        this.mad = d[d.length >> 1];
+      }
+    }
+    this.thr = Math.max(0.05, this.med + this.K * 1.4826 * this.mad);
+    this.emit('sample', m, this.thr);
+
+    if (t < this.warmupUntil) return;
+    if (this.deaf) { this.state = 'idle'; this.ev = null; return; }
+
+    switch (this.state) {
+      case 'idle':
+        if (m > this.thr && t - this.lastOnset > cfg.refractory) {
+          this.state = 'rise'; this.ev = { start: t, peak: m, peakT: t };
+        }
+        break;
+      case 'rise':
+        if (m > this.ev.peak) { this.ev.peak = m; this.ev.peakT = t; }
+        if (t - this.ev.start >= 45) this.commit(t);
+        break;
+      case 'decay': {
+        // seguidor de envolvente: um salto bem acima do decaimento esperado é um impacto novo
+        const envD = this.env * Math.exp(-dt * 1000 / clamp(this.tau * 1.4, 30, 180));
+        if (m > this.thr && m > envD * 2 && t - this.lastOnset > cfg.refractory) {
+          this.state = 'rise'; this.ev = { start: t, peak: m, peakT: t }; this.env = m; break;
+        }
+        this.env = Math.max(m, envD);
+        if (m > this.thr * 0.7) {
+          this.quietSince = 0;
+          if (t - this.ev.start > 400) { // manuseamento
+            this.state = 'busy'; this.seq = []; clearTimeout(this.endTimer);
+            this.emit('reject', 'manuseamento / vibração contínua');
+          }
+        } else if (!this.quietSince) this.quietSince = t;
+        else if (t - this.quietSince > 25) {
+          this.state = 'idle';
+          const dur = this.quietSince - this.ev.peakT, r = this.ev.peak / (0.7 * this.thr);
+          if (dur > 8 && r > 2) { this.taus.push(dur / Math.log(r)); if (this.taus.length > 10) this.taus.shift(); }
+        }
+        break;
+      }
+      case 'busy':
+        if (m > this.thr * 0.7) this.quietSince = 0;
+        else if (!this.quietSince) this.quietSince = t;
+        else if (t - this.quietSince > 350) { this.state = 'idle'; this.lastCommit = t; }
+        break;
+    }
+  }
+
+  commit(t) {
+    const e = this.ev, ratio = e.peak / this.thr;
+    const strong = e.peak >= cfg.strong * this.typical;
+    if (!strong) { this.peaks.push(e.peak); if (this.peaks.length > 15) this.peaks.shift(); }
+    const tap = {
+      t: e.start, peak: e.peak, ratio, strong,
+      snr: 20 * Math.log10(e.peak / Math.max(this.med, 1e-4)), latency: t - e.start
+    };
+    this.lastCommit = t; this.lastOnset = e.start; this.state = 'decay'; this.quietSince = 0; this.env = Math.max(this.env || 0, e.peak);
+    this.seq.push(tap);
+    this.emit('tap', tap);
+    clearTimeout(this.endTimer);
+    const n = this.seq.length;
+    const lastIv = n > 1 ? this.seq[n - 1].t - this.seq[n - 2].t : 0;
+    const wait = clamp(Math.max(cfg.endGap, lastIv * 1.6), cfg.endGap, 1400);
+    this.endTimer = setTimeout(() => this.finish(), wait);
+  }
+
+  finish() {
+    if (this.state === 'busy' || !this.seq.length) { this.seq = []; return; }
+    const seq = this.seq; this.seq = [];
+    if (seq.length > 8) return this.emit('reject', `rajada de ${seq.length} impactos (não parece intencional)`);
+    this.emit('pattern', analyse(seq));
+  }
+}
+
+/* análise de ritmo */
+function analyse(seq) {
+  const n = seq.length, iv = [];
+  for (let i = 1; i < n; i++) iv.push(seq[i].t - seq[i - 1].t);
+  const groups = [1];
+  if (n > 1) {
+    const brk = Math.max(330, Math.min(...iv) * 1.7);
+    for (const d of iv) d > brk ? groups.push(1) : groups[groups.length - 1]++;
+  }
+  let code = groups.join('·');
+  if (n === 1 && seq[0].strong) code = '1!';
+  const total = iv.reduce((a, b) => a + b, 0);
+  const norm = total ? iv.map(d => d / total) : [];
+  let tpl = null, best = Infinity;
+  if (n >= 3) for (const T of cfg.templates) {
+    if (T.n !== n) continue;
+    const dist = norm.reduce((s, v, i) => s + Math.abs(v - T.norm[i]), 0) / norm.length;
+    const r = total / T.total;
+    if (dist < 0.09 && r > 0.55 && r < 1.8 && dist < best) { best = dist; tpl = T; }
+  }
+  return { n, iv, groups, code, norm, total, seq, tpl, dist: best };
+}
+
+/* =========================================================================
+   4. fontes de sinal: sensor real, simulador e injeção de toques
+   ========================================================================= */
+const injector = {
+  hits: [],
+  knock(strong) {
+    const ang = Math.random() * Math.PI * 2;
+    this.hits.push({ t0: performance.now(), A: (strong ? 6 : 1.6) * (0.85 + Math.random() * 0.3), f: 17 + Math.random() * 8, tau: 28, dir: [Math.cos(ang) * 0.35, Math.sin(ang) * 0.35, 1] });
+  },
+  at(t) {
+    const o = [0, 0, 0];
+    this.hits = this.hits.filter(h => t - h.t0 < 200);
+    for (const h of this.hits) {
+      const dt = t - h.t0; if (dt < 0) continue;
+      const s = h.A * Math.exp(-dt / h.tau) * Math.sin(2 * Math.PI * h.f * dt / 1000 + 0.4);
+      o[0] += s * h.dir[0]; o[1] += s * h.dir[1]; o[2] += s * h.dir[2];
+    }
+    return o;
+  }
+};
+
+const source = {
+  kind: null, timer: null, gotReal: false,
+  async startReal() {
+    const DM = window.DeviceMotionEvent;
+    if (!DM) throw new Error('Este browser não expõe o acelerómetro.');
+    if (typeof DM.requestPermission === 'function') {
+      const r = await DM.requestPermission();
+      if (r !== 'granted') throw new Error('Autorização de movimento recusada.');
+    }
+    this.kind = 'real';
+    window.addEventListener('devicemotion', this.onMotion);
+    return new Promise(res => setTimeout(() => res(this.gotReal), 1500));
+  },
+  onMotion(e) {
+    const a = (e.acceleration && e.acceleration.x != null) ? e.acceleration : e.accelerationIncludingGravity;
+    if (!a || a.x == null) return;
+    source.gotReal = true;
+    const t = performance.now(), o = injector.at(t);
+    engine.sample(t, a.x + o[0], a.y + o[1], a.z + o[2]);
+  },
+  startSim() {
+    this.kind = 'sim';
+    window.removeEventListener('devicemotion', this.onMotion);
+    clearInterval(this.timer);
+    // IMU virtual a 100 Hz com relógio próprio: se o browser atrasar o timer,
+    // as amostras em falta são geradas com o carimbo certo (sem aliasing de jitter)
+    let drift = 0, simT = performance.now();
+    this.timer = setInterval(() => {
+      const now = performance.now();
+      while (simT <= now) {
+        const o = injector.at(simT), n = 0.018;
+        drift += gauss() * 0.002;
+        engine.sample(simT, gauss() * n + o[0], gauss() * n + o[1], 9.81 + drift + gauss() * n + o[2]);
+        simT += 10;
+      }
+    }, 16);
+  }
+};
+
+/* =========================================================================
+   5. áudio e voz
+   ========================================================================= */
+let actx = null;
+function blip(freq = 880, dur = 0.07, type = 'sine', vol = 0.12, when = 0) {
+  if (!actx) return;
+  const t = actx.currentTime + when, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
+  engine.deafen((when + dur) * 1000 + 120);
+}
+const chirp = up => { blip(up ? 660 : 990, .06); blip(up ? 990 : 660, .08, 'sine', .12, .07); };
+
+let voices = [];
+function loadVoices() {
+  voices = speechSynthesis.getVoices().filter(v => /^pt/i.test(v.lang));
+  const sel = $('#voiceSel'); sel.innerHTML = '';
+  voices.sort((a, b) => (b.lang === 'pt-PT') - (a.lang === 'pt-PT')).forEach(v => {
+    const o = document.createElement('option'); o.value = v.name; o.textContent = `${v.name} (${v.lang})`; sel.appendChild(o);
+  });
+  if (!voices.length) sel.innerHTML = '<option>(sem voz PT neste dispositivo)</option>';
+  if (cfg.voice) sel.value = cfg.voice;
+}
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+
+function say(text, cls = 'i') {
+  $('#say').textContent = text; log('JARVIS › ' + text, cls);
+  if (!('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  const v = voices.find(v => v.name === cfg.voice) || voices[0];
+  if (v) u.voice = v;
+  u.lang = v ? v.lang : 'pt-PT'; u.rate = cfg.rate;
+  // o altifalante faz vibrar o telemóvel: surdo enquanto fala
+  engine.deafen(600 + text.length * 70); // estimativa; o onend corta quando a fala acaba mesmo
+  u.onstart = () => { ui.speaking = true; };
+  u.onend = () => { ui.speaking = false; engine.deafUntil = performance.now() + 300; };
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+
+/* =========================================================================
+   6. assistente: estados, ações, intents de voz
+   ========================================================================= */
+const J = { state: 'offline', lastAct: 0, watch: null, timer: null, alarm: null, stats: { taps: 0, pat: 0, rej: 0 } };
+
+function setState(s) {
+  J.state = s; J.lastAct = performance.now();
+  $('#cState').querySelector('i').textContent = s.toUpperCase();
+  $('#cState').className = 'chip ' + (s === 'acordado' ? 'on' : s === 'a ouvir' ? 'warn' : '');
+  $('#coreInfo').textContent = s === 'a dormir' ? `à espera do padrão ${cfg.wake}` : s;
+}
+
+const ACTIONS = {
+  acordar:  { label: 'Acordar',                 run: () => wake() },
+  ouvir:    { label: 'Ouvir comando de voz',    run: () => listen() },
+  horas:    { label: 'Dizer as horas',          run: () => say('São ' + new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) + '.') },
+  data:     { label: 'Dizer a data',            run: () => say('Hoje é ' + new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }) + '.') },
+  meteo:    { label: 'Meteorologia local',      run: () => weather() },
+  estado:   { label: 'Relatório do sistema',    run: () => report() },
+  crono:    { label: 'Cronómetro iniciar/parar', run: () => stopwatch() },
+  timer5:   { label: 'Temporizador 5 min',      run: () => startTimer(300) },
+  timer25:  { label: 'Foco 25 min (pomodoro)',  run: () => startTimer(1500, 'Bloco de foco terminado. Faz uma pausa.') },
+  silencio: { label: 'Silêncio / cancelar tudo', run: () => cancelAll() },
+  dormir:   { label: 'Dormir',                  run: () => sleep() },
+  nada:     { label: '— nenhuma —',             run: () => {} }
+};
+
+function wake() { setState('acordado'); chirp(true); say(['Às ordens.', 'Diz.', 'Estou aqui.', 'Sistemas prontos.'][Math.floor(Math.random() * 4)]); }
+function sleep(quiet) { setState('a dormir'); chirp(false); if (!quiet) say('Em modo de espera.'); }
+function cancelAll() {
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  stopAlarm(); if (J.timer) { clearInterval(J.timer.iv); J.timer = null; $('#cTimer').hidden = true; }
+  if (rec) try { rec.abort(); } catch {}
+  say('Cancelado.', 'w');
+}
+
+async function report() {
+  const parts = [];
+  try { if (navigator.getBattery) { const b = await navigator.getBattery(); parts.push(`bateria a ${Math.round(b.level * 100)} por cento${b.charging ? ', a carregar' : ''}`); } } catch {}
+  parts.push(`sensor a ${Math.round(engine.hz)} hertz`);
+  parts.push(`${J.stats.taps} toques e ${J.stats.pat} padrões nesta sessão`);
+  say('Relatório: ' + parts.join(', ') + '.');
+}
+
+function stopwatch() {
+  if (!J.watch) {
+    J.watch = { t0: Date.now() }; $('#cWatch').hidden = false; say('Cronómetro a contar.');
+  } else {
+    const s = (Date.now() - J.watch.t0) / 1000; J.watch = null; $('#cWatch').hidden = true;
+    const m = Math.floor(s / 60), r = Math.round(s % 60);
+    say(`Parado. ${m ? m + (m > 1 ? ' minutos e ' : ' minuto e ') : ''}${r} segundos.`);
+  }
+}
+
+function startTimer(sec, msg) {
+  if (J.timer) clearInterval(J.timer.iv);
+  const end = Date.now() + sec * 1000;
+  J.timer = { end, msg: msg || 'O temporizador terminou.', iv: setInterval(() => {
+    const left = (end - Date.now()) / 1000;
+    $('#cTimer').querySelector('i').textContent = mmss(left);
+    if (left <= 0) { clearInterval(J.timer.iv); const m = J.timer.msg; J.timer = null; $('#cTimer').hidden = true; ring(m); }
+  }, 250) };
+  $('#cTimer').hidden = false;
+  const m = Math.round(sec / 60);
+  say(sec >= 60 ? `Temporizador de ${m} ${m > 1 ? 'minutos' : 'minuto'}.` : `Temporizador de ${sec} segundos.`);
+}
+function ring(msg) {
+  setState('acordado'); say(msg, 'w'); ui.alert = true;
+  let k = 0;
+  J.alarm = setInterval(() => { if (!ui.speaking) { blip(1046, .12, 'square', .08); blip(1318, .12, 'square', .08, .15); } if (++k > 40) stopAlarm(); }, 1100);
+}
+function stopAlarm() { if (J.alarm) { clearInterval(J.alarm); J.alarm = null; ui.alert = false; log('alarme desligado', 'ok'); } }
+
+const WMO = { 0: 'céu limpo', 1: 'pouco nublado', 2: 'parcialmente nublado', 3: 'nublado', 45: 'nevoeiro', 48: 'nevoeiro com geada', 51: 'chuvisco fraco', 53: 'chuvisco', 55: 'chuvisco forte', 61: 'chuva fraca', 63: 'chuva', 65: 'chuva forte', 71: 'neve fraca', 73: 'neve', 75: 'neve forte', 80: 'aguaceiros fracos', 81: 'aguaceiros', 82: 'aguaceiros fortes', 95: 'trovoada', 96: 'trovoada com granizo', 99: 'trovoada forte com granizo' };
+function weather() {
+  if (!navigator.geolocation) return say('Não tenho acesso à localização.', 'w');
+  say('A consultar os satélites.');
+  navigator.geolocation.getCurrentPosition(async p => {
+    try {
+      const { latitude: la, longitude: lo } = p.coords;
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(3)}&longitude=${lo.toFixed(3)}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=1&timezone=auto`);
+      const d = await r.json(), c = d.current, dl = d.daily;
+      say(`Lá fora estão ${Math.round(c.temperature_2m)} graus, sensação de ${Math.round(c.apparent_temperature)}, ${WMO[c.weather_code] || 'condições variáveis'}. Hoje entre ${Math.round(dl.temperature_2m_min[0])} e ${Math.round(dl.temperature_2m_max[0])}, probabilidade de chuva ${dl.precipitation_probability_max[0]} por cento.`);
+    } catch (e) { say('Falhou a ligação ao serviço meteorológico.', 'e'); }
+  }, () => say('Sem autorização de localização.', 'w'), { timeout: 10000, maximumAge: 600000 });
+}
+
+/* reconhecimento de fala */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function listen() {
+  if (!SR) return say('Este browser não tem reconhecimento de fala. Usa o separador Voz para escrever.', 'w');
+  setState('a ouvir'); blip(1200, .05); blip(1600, .07, 'sine', .1, .06);
+  rec = new SR(); rec.lang = 'pt-PT'; rec.interimResults = true; rec.maxAlternatives = 1;
+  engine.deafen(8000);
+  rec.onresult = e => {
+    const r = e.results[e.results.length - 1]; $('#heard').textContent = '« ' + r[0].transcript + ' »';
+    if (r.isFinal) { log('TU › ' + r[0].transcript, 'w'); intent(r[0].transcript); }
+  };
+  rec.onerror = e => log('reconhecimento: ' + e.error, 'e');
+  rec.onend = () => { engine.deafUntil = performance.now() + 300; if (J.state === 'a ouvir') setState('acordado'); rec = null; };
+  try { rec.start(); } catch (e) { log(e.message, 'e'); }
+}
+
+const NUM = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, sessenta: 60 };
+function intent(raw) {
+  const t = raw.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  setState('acordado');
+  const m = t.match(/(\d+|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta|quarenta|sessenta)\s*(minutos?|min|segundos?|seg|horas?)/);
+  if (m && /temporiz|alarme|avisa|lembra|conta|timer|daqui/.test(t) || (m && !/que horas/.test(t))) {
+    const n = +m[1] || NUM[m[1]] || 1; const mult = /^seg/.test(m[2]) ? 1 : /^hora/.test(m[2]) ? 3600 : 60;
+    return startTimer(n * mult);
+  }
+  if (/que horas|horas sao|^horas/.test(t)) return ACTIONS.horas.run();
+  if (/\b(dia|data)\b/.test(t)) return ACTIONS.data.run();
+  if (/tempo|meteo|chuv|temperatura|frio|calor/.test(t)) return weather();
+  if (/bateria|estado|relatorio|sistema/.test(t)) return report();
+  if (/cronometro/.test(t)) return stopwatch();
+  if (/foco|pomodoro|concentr/.test(t)) return ACTIONS.timer25.run();
+  if (/cancela|para|silencio|cala/.test(t)) return cancelAll();
+  if (/dorm|desliga|adeus|tchau|ate logo/.test(t)) return sleep();
+  if (/obrigad/.test(t)) return say('Sempre às ordens.');
+  if (/quem es|como te chamas/.test(t)) return say('Sou o Jarvis, versão toque. Ouço a tua mesa.');
+  say('Não percebi. Repete ou usa um padrão de toques.', 'w');
+}
+
+/* =========================================================================
+   7. ligar motor -> assistente
+   ========================================================================= */
+const engine = new TapEngine();
+const scope = { buf: [], marks: [], max: 360 };
+const ui = { energy: 0, waves: [], alert: false, speaking: false, learn: null, lastPattern: null };
+
+engine.on('sample', (m, thr) => {
+  scope.buf.push(m, thr); if (scope.buf.length > scope.max * 2) scope.buf.splice(0, 2);
+  scope.marks = scope.marks.map(k => k - 1).filter(k => k >= 0);
+  ui.energy = Math.max(ui.energy * 0.9, Math.min(3, m / thr));
+});
+
+engine.on('tap', tap => {
+  J.stats.taps++; J.lastAct = performance.now();
+  scope.marks.push(scope.max - 1);
+  ui.waves.push({ r: 0.28, a: 1, strong: tap.strong });
+  $('#sPeak').textContent = tap.peak.toFixed(2) + (tap.strong ? '!' : ''); $('#sSnr').textContent = tap.snr.toFixed(1) + ' dB'; $('#sLat').textContent = Math.round(tap.latency) + ' ms';
+  $('#sTaps').textContent = J.stats.taps;
+  log(`toque ${tap.strong ? 'FORTE ' : ''}pico=${tap.peak.toFixed(3)} m/s² ×${tap.ratio.toFixed(1)} SNR=${tap.snr.toFixed(1)}dB`);
+  if (J.alarm) { stopAlarm(); engine.seq = []; clearTimeout(engine.endTimer); }
+});
+
+engine.on('reject', why => { J.stats.rej++; $('#sRej').textContent = J.stats.rej; log('rejeitado: ' + why, 'w'); });
+
+engine.on('pattern', p => {
+  J.stats.pat++; $('#sPat').textContent = J.stats.pat;
+  drawTimeline(p);
+  const label = p.tpl ? `«${p.tpl.name}»` : p.code;
+  log(`padrão ${label}  n=${p.n}  intervalos=[${p.iv.map(Math.round).join(', ')}] ms${p.tpl ? '  d=' + p.dist.toFixed(3) : ''}`, 'ok');
+
+  if (ui.learn) return learnFeed(p);
+
+  if (J.state === 'a dormir') {
+    if (p.code === cfg.wake) wake(); else log(`a dormir: ${p.code} ignorado (despertar = ${cfg.wake})`);
+    return;
+  }
+  if (J.state === 'offline') return;
+  const act = p.tpl ? p.tpl.action : cfg.map[p.code];
+  if (act && ACTIONS[act]) { blip(1320, .04); J.lastAct = performance.now(); ACTIONS[act].run(); }
+  else { blip(220, .1, 'triangle'); log(`sem ação para ${p.code}`, 'w'); }
+});
+
+/* auto-adormecer */
+setInterval(() => {
+  if (cfg.autoSleep && J.state === 'acordado' && !J.alarm && !ui.speaking && performance.now() - J.lastAct > cfg.autoSleep * 1000) { log('inatividade → modo de espera'); sleep(true); }
+  const d = new Date(); $('#cClock').querySelector('i').textContent = d.toLocaleTimeString('pt-PT');
+  if (J.watch) $('#cWatch').querySelector('i').textContent = mmss((Date.now() - J.watch.t0) / 1000);
+  $('#cHz').querySelector('i').textContent = engine.hz ? Math.round(engine.hz) + ' Hz' : '— Hz';
+  $('#sNoise').textContent = engine.med.toFixed(3); $('#sThr').textContent = engine.thr.toFixed(3);
+}, 250);
+
+/* =========================================================================
+   8. aprender ritmos
+   ========================================================================= */
+function learnStart() {
+  const name = $('#lName').value.trim();
+  if (!name) { $('#lMsg').textContent = 'dá um nome primeiro'; return; }
+  if (J.state === 'offline') { $('#lMsg').textContent = 'inicia o sistema primeiro'; return; }
+  ui.learn = { name, action: $('#lAct').value, takes: [] };
+  pips(0); $('#lMsg').textContent = 'toca o ritmo (1/3)…'; say('A gravar. Toca o ritmo três vezes.');
+}
+function learnFeed(p) {
+  const L = ui.learn;
+  if (p.n < 3) { $('#lMsg').textContent = 'precisa de pelo menos 3 toques, repete'; return; }
+  if (L.takes.length && p.n !== L.takes[0].n) { $('#lMsg').textContent = `contei ${p.n}, esperava ${L.takes[0].n}. Repete.`; blip(220, .12, 'triangle'); return; }
+  L.takes.push(p); pips(L.takes.length); blip(880 + L.takes.length * 220, .06);
+  if (L.takes.length < 3) { $('#lMsg').textContent = `boa, (${L.takes.length + 1}/3)…`; return; }
+  const n = L.takes[0].n, norm = [];
+  for (let i = 0; i < n - 1; i++) norm.push(L.takes.reduce((s, q) => s + q.norm[i], 0) / 3);
+  const spread = L.takes.reduce((s, q) => s + q.norm.reduce((a, v, i) => a + Math.abs(v - norm[i]), 0) / (n - 1), 0) / 3;
+  const total = L.takes.reduce((s, q) => s + q.total, 0) / 3;
+  cfg.templates = cfg.templates.filter(t => t.name !== L.name);
+  cfg.templates.push({ name: L.name, n, norm, total, action: L.action });
+  saveCfg(); renderTemplates(); ui.learn = null;
+  $('#lMsg').textContent = `guardado. consistência ${(100 - spread * 600).toFixed(0)}%`;
+  say(`Ritmo ${L.name} memorizado.`, 'ok');
+}
+const pips = k => [...$('#lPips').children].forEach((s, i) => s.classList.toggle('f', i < k));
+
+/* =========================================================================
+   9. UI de configuração
+   ========================================================================= */
+function actOptions(sel, val) {
+  sel.innerHTML = Object.entries(ACTIONS).map(([k, a]) => `<option value="${k}">${a.label}</option>`).join('');
+  sel.value = val || 'nada';
+}
+function renderMap() {
+  const tb = $('#mapBody'); tb.innerHTML = '';
+  CODES.forEach(c => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="code">${c}</td><td><select></select></td>`;
+    const s = tr.querySelector('select'); actOptions(s, cfg.map[c]);
+    s.onchange = () => { cfg.map[c] = s.value; saveCfg(); log(`mapa: ${c} → ${ACTIONS[s.value].label}`); };
+    tb.appendChild(tr);
+  });
+  const w = $('#wake'); w.innerHTML = CODES.map(c => `<option>${c}</option>`).join(''); w.value = cfg.wake;
+  actOptions($('#lAct'), 'horas');
+}
+function renderTemplates() {
+  const tb = $('#tplBody'); tb.innerHTML = '';
+  if (!cfg.templates.length) tb.innerHTML = '<tr><td colspan="5" class="hint">nenhum ritmo aprendido</td></tr>';
+  cfg.templates.forEach((T, i) => {
+    const tr = document.createElement('tr');
+    const bars = T.norm.map(v => `<span style="display:inline-block;width:${Math.max(3, v * 120)}px;height:6px;background:var(--cy);margin-right:3px;vertical-align:middle"></span>`).join('');
+    tr.innerHTML = `<td class="code"></td><td>${T.n}</td><td>${bars}</td><td><select></select></td><td><button class="btn sm am">×</button></td>`;
+    tr.firstChild.textContent = T.name;
+    const s = tr.querySelector('select'); actOptions(s, T.action);
+    s.onchange = () => { T.action = s.value; saveCfg(); };
+    tr.querySelector('button').onclick = () => { cfg.templates.splice(i, 1); saveCfg(); renderTemplates(); };
+    tb.appendChild(tr);
+  });
+}
+function bindRange(id, key, out, f = v => v) {
+  const el = $('#' + id); el.value = cfg[key]; $('#' + out).textContent = f(cfg[key]);
+  el.oninput = () => { cfg[key] = +el.value; $('#' + out).textContent = f(cfg[key]); saveCfg(); };
+}
+bindRange('sens', 'sens', 'vSens', v => v + ' (k=' + (16.5 - v * 1.25).toFixed(1) + ')');
+bindRange('gap', 'endGap', 'vGap');
+bindRange('strong', 'strong', 'vStrong', v => (+v).toFixed(1));
+bindRange('ref', 'refractory', 'vRef');
+bindRange('sleep', 'autoSleep', 'vSleep');
+bindRange('rate', 'rate', 'vRate', v => (+v).toFixed(2));
+$('#wake').onchange = e => { cfg.wake = e.target.value; saveCfg(); };
+$('#voiceSel').onchange = e => { cfg.voice = e.target.value; saveCfg(); say('Esta é a minha nova voz.'); };
+$('#lGo').onclick = learnStart;
+$('#typed').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) { log('TU › ' + e.target.value, 'w'); intent(e.target.value); e.target.value = ''; } };
+$('#clr').onclick = () => logEl.innerHTML = '';
+$('#exp').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(cfg, null, 1)); log('config copiada', 'ok'); } catch { log('sem acesso ao clipboard', 'e'); } };
+$('#imp').onclick = async () => {
+  try { const t = await navigator.clipboard.readText(); cfg = { ...DEFAULTS, ...JSON.parse(t) }; saveCfg(); location.reload(); }
+  catch { log('JSON inválido no clipboard', 'e'); }
+};
+$('#rst').onclick = () => { if (confirm('Repor configuração de fábrica?')) { localStorage.removeItem('tapos.cfg'); location.reload(); } };
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button,.tab').forEach(x => x.classList.remove('a'));
+  b.classList.add('a'); $('#' + b.dataset.t).classList.add('a');
+});
+renderMap(); renderTemplates();
+
+/* =========================================================================
+   10. arranque
+   ========================================================================= */
+let wakeLock = null;
+async function lock() {
+  try { wakeLock = await navigator.wakeLock.request('screen'); $('#cLock').className = 'chip on'; $('#cLock').querySelector('i').textContent = 'ON'; wakeLock.onrelease = () => { $('#cLock').className = 'chip'; $('#cLock').querySelector('i').textContent = 'OFF'; }; }
+  catch { $('#cLock').querySelector('i').textContent = 'N/D'; }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && J.state !== 'offline') { lock(); log('página visível, sensores retomados'); }
+  else if (J.state !== 'offline') log('página escondida: o browser corta o acelerómetro', 'w');
+});
+
+async function boot(sim) {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
+  $('#go').hidden = $('#sim').hidden = true;
+  engine.reset();
+  let real = false;
+  if (!sim) {
+    try { real = await source.startReal(); }
+    catch (e) { log(e.message, 'e'); }
+    if (!real) log('nenhuma amostra do acelerómetro, a passar para simulação', 'w');
+  }
+  if (!real) source.startSim();
+  $('#cSrc').querySelector('i').textContent = real ? 'IMU' : 'SIM';
+  $('#cSrc').className = 'chip ' + (real ? 'on' : 'warn');
+  lock();
+  setState('a calibrar');
+  engine.warmupUntil = Infinity;
+  say('A calibrar. Não toques na mesa.');
+  // só mede o ruído depois de a voz se calar (o altifalante contamina o sinal)
+  while (engine.deaf) await new Promise(r => setTimeout(r, 50));
+  engine.rn = 0; engine.ri = 0;
+  await new Promise(r => setTimeout(r, 2000));
+  engine.warmupUntil = 0;
+  log(`calibrado: ruído mediano ${engine.med.toFixed(4)}, MAD ${engine.mad.toFixed(4)}, limiar ${engine.thr.toFixed(3)} m/s² (${engine.rn} amostras)`, 'ok');
+  setState('a dormir');
+  say(cfg.wake === '2' ? 'Pronto. Dois toques para acordar.' : 'Pronto. Padrão ' + cfg.wake + ' para acordar.');
+}
+$('#go').onclick = () => boot(false);
+$('#sim').onclick = () => boot(true);
+
+const knock = strong => { if (J.state === 'offline') return; injector.knock(strong); };
+$('#reactor').addEventListener('pointerdown', e => knock(e.shiftKey));
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); if (!e.repeat) knock(e.shiftKey); }
+});
+
+/* sequência de boot */
+(function bootScreen() {
+  const el = $('#boot');
+  const L = ['STARK INDUSTRIES // NÃO, ISTO É CASEIRO', 'TAP-OS 2.0 kernel 6.18-mesa', '',
+    '[ ok ] a montar /dev/acelerometro', '[ ok ] filtro passa-alto 1.5 Hz por eixo', '[ ok ] estimador robusto mediana+MAD',
+    '[ ok ] detetor de onset · janela 45 ms', '[ ok ] classificador de ritmo · ' + cfg.templates.length + ' perfis aprendidos',
+    '[ ok ] síntese de voz pt-PT', SR ? '[ ok ] reconhecimento de fala' : '[ -- ] reconhecimento de fala indisponível',
+    window.DeviceMotionEvent ? '[ ok ] DeviceMotion API presente' : '[ -- ] sem DeviceMotion, modo simulação disponível',
+    '', '> sistema pronto.'];
+  let i = 0;
+  const step = () => { el.textContent += L[i++] + '\n'; if (i < L.length) setTimeout(step, 70 + Math.random() * 90); else setTimeout(() => el.classList.add('out'), 450); };
+  step();
+  el.onclick = () => el.classList.add('out');
+})();
+log('TAP-OS carregado. ' + (window.isSecureContext ? 'contexto seguro ✓' : 'ATENÇÃO: sem HTTPS, o iPhone não vai dar o sensor'), window.isSecureContext ? 'ok' : 'w');
+
+/* =========================================================================
+   11. render: reator, osciloscópio, timeline
+   ========================================================================= */
+const rc = $('#reactor'), rx = rc.getContext('2d');
+const sc = $('#scope'), sx = sc.getContext('2d');
+function fit(c) { const r = c.getBoundingClientRect(), d = devicePixelRatio || 1; if (c.width !== Math.round(r.width * d)) { c.width = Math.round(r.width * d); c.height = Math.round(r.height * d); } return d; }
+
+function stateColor() {
+  if (ui.alert) return [255, 77, 94];
+  return { 'acordado': [62, 230, 255], 'a ouvir': [255, 178, 56], 'a calibrar': [157, 243, 255], 'a dormir': [30, 120, 135] }[J.state] || [70, 90, 96];
+}
+let colNow = [70, 90, 96];
+
+function drawReactor(t) {
+  const d = fit(rc), W = rc.width, H = rc.height, cx = W / 2, cy = H / 2, R = Math.min(W, H) / 2;
+  const tc = stateColor(); colNow = colNow.map((v, i) => v + (tc[i] - v) * 0.08);
+  const C = a => `rgba(${colNow[0] | 0},${colNow[1] | 0},${colNow[2] | 0},${a})`;
+  const e = ui.energy, pulse = ui.alert ? (Math.sin(t / 120) + 1) / 2 : 0;
+  rx.clearRect(0, 0, W, H);
+
+  const g = rx.createRadialGradient(cx, cy, 0, cx, cy, R);
+  g.addColorStop(0, C(0.25 + e * 0.15 + pulse * .3)); g.addColorStop(0.45, C(0.06)); g.addColorStop(1, 'rgba(0,0,0,0)');
+  rx.fillStyle = g; rx.fillRect(0, 0, W, H);
+
+  rx.save(); rx.translate(cx, cy);
+  // anel exterior de escala
+  rx.rotate(t / 9000);
+  for (let i = 0; i < 120; i++) {
+    const a = i / 120 * Math.PI * 2, long = i % 10 === 0;
+    rx.strokeStyle = C(long ? .9 : .35); rx.lineWidth = d * (long ? 2 : 1);
+    rx.beginPath(); rx.moveTo(Math.cos(a) * R * .93, Math.sin(a) * R * .93); rx.lineTo(Math.cos(a) * R * (long ? .86 : .89), Math.sin(a) * R * (long ? .86 : .89)); rx.stroke();
+  }
+  rx.restore();
+
+  // arcos segmentados contra-rotação
+  rx.save(); rx.translate(cx, cy); rx.rotate(-t / 4000);
+  rx.lineWidth = R * .05; rx.lineCap = 'butt';
+  for (let i = 0; i < 6; i++) { rx.strokeStyle = C(.55); rx.beginPath(); rx.arc(0, 0, R * .78, i * Math.PI / 3 + .08, (i + 1) * Math.PI / 3 - .08); rx.stroke(); }
+  rx.restore();
+
+  // anel de nível (energia do sinal)
+  rx.save(); rx.translate(cx, cy); rx.rotate(-Math.PI / 2);
+  rx.lineWidth = R * .025; rx.strokeStyle = 'rgba(255,255,255,.07)'; rx.beginPath(); rx.arc(0, 0, R * .69, 0, Math.PI * 2); rx.stroke();
+  rx.strokeStyle = e > 1 ? 'rgba(255,178,56,.95)' : C(.9); rx.beginPath(); rx.arc(0, 0, R * .69, 0, Math.PI * 2 * clamp(e / 2, 0, 1)); rx.stroke();
+  rx.restore();
+
+  // bobinas do núcleo
+  rx.save(); rx.translate(cx, cy); rx.rotate(t / 6000);
+  for (let i = 0; i < 10; i++) {
+    rx.rotate(Math.PI / 5);
+    rx.fillStyle = C(.35 + e * .2); rx.strokeStyle = C(.8); rx.lineWidth = d;
+    rx.beginPath(); rx.moveTo(-R * .07, R * .36); rx.lineTo(R * .07, R * .36); rx.lineTo(R * .1, R * .58); rx.lineTo(-R * .1, R * .58); rx.closePath(); rx.fill(); rx.stroke();
+  }
+  rx.restore();
+
+  // triângulo interior + núcleo
+  rx.save(); rx.translate(cx, cy); rx.rotate(-t / 3000);
+  rx.strokeStyle = C(.9); rx.lineWidth = d * 2; rx.beginPath();
+  for (let i = 0; i < 3; i++) { const a = i * 2 * Math.PI / 3 - Math.PI / 2; rx.lineTo(Math.cos(a) * R * .3, Math.sin(a) * R * .3); }
+  rx.closePath(); rx.stroke(); rx.restore();
+  const cr = R * (.2 + e * .03 + Math.sin(t / 500) * .005);
+  const cg = rx.createRadialGradient(cx, cy, 0, cx, cy, cr);
+  cg.addColorStop(0, 'rgba(255,255,255,.95)'); cg.addColorStop(.5, C(.85)); cg.addColorStop(1, C(0));
+  rx.fillStyle = cg; rx.beginPath(); rx.arc(cx, cy, cr, 0, Math.PI * 2); rx.fill();
+
+  // ondas de choque dos toques
+  ui.waves = ui.waves.filter(w => w.a > 0.02);
+  for (const w of ui.waves) {
+    rx.strokeStyle = w.strong ? `rgba(255,178,56,${w.a})` : C(w.a); rx.lineWidth = d * (w.strong ? 4 : 2.5);
+    rx.beginPath(); rx.arc(cx, cy, R * w.r, 0, Math.PI * 2); rx.stroke();
+    w.r += 0.018; w.a *= 0.93;
+  }
+
+  // texto central
+  rx.fillStyle = 'rgba(2,9,12,.85)'; rx.font = `${R * .065}px ui-monospace,monospace`; rx.textAlign = 'center'; rx.textBaseline = 'middle';
+  rx.fillText(J.state === 'offline' ? 'OFF' : J.state === 'a ouvir' ? 'MIC' : (e * 100 | 0) + '%', cx, cy);
+}
+
+function drawScope() {
+  const d = fit(sc), W = sc.width, H = sc.height, b = scope.buf, N = b.length / 2;
+  sx.clearRect(0, 0, W, H);
+  sx.strokeStyle = 'rgba(62,230,255,.08)'; sx.lineWidth = 1;
+  for (let i = 1; i < 6; i++) { sx.beginPath(); sx.moveTo(0, H * i / 6); sx.lineTo(W, H * i / 6); sx.stroke(); }
+  for (let i = 1; i < 12; i++) { sx.beginPath(); sx.moveTo(W * i / 12, 0); sx.lineTo(W * i / 12, H); sx.stroke(); }
+  if (!N) return;
+  let mx = 0; for (let i = 0; i < N; i++) mx = Math.max(mx, b[i * 2], b[i * 2 + 1] * 2.2);
+  const Y = v => H - 4 - (v / mx) * (H - 10), X = i => (i + scope.max - N) / (scope.max - 1) * W;
+  // marcas de toque
+  for (const k of scope.marks) { sx.fillStyle = 'rgba(255,178,56,.15)'; sx.fillRect(X(k - (scope.max - N)) - 2 * d, 0, 4 * d, H); }
+  // limiar
+  sx.strokeStyle = 'rgba(255,178,56,.85)'; sx.setLineDash([5 * d, 4 * d]); sx.lineWidth = d;
+  sx.beginPath(); for (let i = 0; i < N; i++) sx.lineTo(X(i), Y(b[i * 2 + 1])); sx.stroke(); sx.setLineDash([]);
+  // sinal com preenchimento
+  const gr = sx.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(62,230,255,.35)'); gr.addColorStop(1, 'rgba(62,230,255,0)');
+  sx.beginPath(); sx.moveTo(X(0), H); for (let i = 0; i < N; i++) sx.lineTo(X(i), Y(b[i * 2])); sx.lineTo(X(N - 1), H); sx.fillStyle = gr; sx.fill();
+  sx.strokeStyle = engine.deaf ? 'rgba(255,77,94,.9)' : '#3ee6ff'; sx.lineWidth = 1.5 * d; sx.shadowColor = '#3ee6ff'; sx.shadowBlur = 6 * d;
+  sx.beginPath(); for (let i = 0; i < N; i++) sx.lineTo(X(i), Y(b[i * 2])); sx.stroke(); sx.shadowBlur = 0;
+  $('#scopeInfo').textContent = `escala ${mx.toFixed(2)} m/s²${engine.deaf ? ' · SURDO (a falar)' : ''}`;
+}
+
+function drawTimeline(p) {
+  const tl = $('#timeline'); tl.querySelectorAll('.dot,.gap').forEach(e => e.remove());
+  const t0 = p.seq[0].t, span = Math.max(p.seq[p.n - 1].t - t0, 1);
+  p.seq.forEach((s, i) => {
+    const x = p.n === 1 ? 50 : 6 + (s.t - t0) / span * 70;
+    const dot = document.createElement('div'); dot.className = 'dot' + (s.strong ? ' st' : ''); dot.style.left = x + '%'; tl.appendChild(dot);
+    if (i) { const g = document.createElement('div'); g.className = 'gap'; g.textContent = Math.round(p.iv[i - 1]); g.style.left = (6 + ((s.t + p.seq[i - 1].t) / 2 - t0) / span * 70) + '%'; tl.appendChild(g); }
+  });
+  $('#tlcode').textContent = p.tpl ? '«' + p.tpl.name + '»' : p.code;
+  const act = p.tpl ? p.tpl.action : cfg.map[p.code];
+  $('#tlinfo').textContent = `${p.n} toque${p.n > 1 ? 's' : ''} · ${Math.round(p.total)} ms → ${ui.learn ? 'gravação' : (ACTIONS[act] || ACTIONS.nada).label}`;
+}
+
+(function loop(t) { drawReactor(t); drawScope(); ui.energy *= 0.97; requestAnimationFrame(loop); })(0);
+</script>
+</body>
+</html>
