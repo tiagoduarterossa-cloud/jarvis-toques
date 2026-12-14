@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#02090c">
 <title>J.A.R.V.I.S. // TAP-OS</title>
-<meta name="claude:search" content="Painel futurista estilo assistente de ficção científica que reconhece toques e ritmos batidos na mesa através do acelerómetro do telemóvel. Mostra um reator animado, um osciloscópio do sinal, telemetria de processamento de sinal e uma consola. Permite mapear padrões de toques a ações, ensinar ritmos próprios e testar tudo num modo de simulação com o teclado.">
+<meta name="claude:search" content="Painel futurista estilo assistente de ficção científica que reconhece toques e ritmos batidos na mesa através do acelerómetro do telemóvel. Mostra um reator animado, um osciloscópio do sinal, telemetria de processamento de sinal, um sonómetro em decibéis com espectro e uma consola. Permite mapear padrões de toques a ações, ensinar ritmos próprios e testar tudo num modo de simulação com o teclado.">
 <style>
 :root{
   --bg:#02090c; --panel:rgba(8,32,40,.55); --line:#0f3d48; --cy:#3ee6ff; --cy2:#9df3ff;
@@ -19,8 +19,8 @@ body{background:
   repeating-linear-gradient(0deg,rgba(62,230,255,.025) 0 1px,transparent 1px 3px),var(--bg)}
 button,select,input{font:inherit;color:inherit}
 .hud{max-width:1280px;margin:0 auto;padding:12px 14px 40px;display:grid;gap:12px;
-  grid-template-columns:minmax(300px,1fr) minmax(320px,1.15fr);grid-template-areas:"top top" "core right" "cfg cfg"}
-@media(max-width:820px){.hud{grid-template-columns:1fr;grid-template-areas:"top" "core" "right" "cfg"}}
+  grid-template-columns:minmax(300px,1fr) minmax(320px,1.15fr);grid-template-areas:"top top" "core right" "snd snd" "cfg cfg"}
+@media(max-width:820px){.hud{grid-template-columns:1fr;grid-template-areas:"top" "core" "right" "snd" "cfg"}}
 header{grid-area:top;display:flex;flex-wrap:wrap;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding-bottom:8px}
 .brand{font-size:15px;letter-spacing:.35em;color:var(--cy);text-shadow:0 0 12px rgba(62,230,255,.6)}
 .brand b{color:var(--am);letter-spacing:.1em}
@@ -58,6 +58,23 @@ canvas.scope{width:100%;height:150px;display:block}
 #log{height:170px;overflow:auto;font-size:11px;color:var(--dim);white-space:pre-wrap;word-break:break-word}
 #log .t{color:#2f6370}#log .i{color:var(--cy2)}#log .w{color:var(--am)}#log .e{color:var(--rd)}#log .ok{color:var(--gr)}
 .cfg{grid-area:cfg}
+.snd{grid-area:snd}
+.sndgrid{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(0,1.6fr);gap:12px 16px;align-items:start}
+@media(max-width:820px){.sndgrid{grid-template-columns:1fr}}
+.splbig{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0}
+#splNow{font-size:clamp(56px,11vw,92px);font-weight:400;line-height:1;color:var(--cy);text-shadow:0 0 18px rgba(62,230,255,.55);font-variant-numeric:tabular-nums}
+#splNow.hot{color:var(--am);text-shadow:0 0 18px rgba(255,178,56,.6)}#splNow.danger{color:var(--rd);text-shadow:0 0 18px rgba(255,77,94,.7)}
+.splunit{color:var(--dim);letter-spacing:.2em;font-size:11px}
+.meter{position:relative;width:100%;height:12px;border:1px solid var(--line);background:linear-gradient(90deg,#0d3b45 0 55%,#4a3a12 55% 72%,#4a1820 72%)}
+.meter div{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,var(--cy) 0 55%,var(--am) 55% 72%,var(--rd) 72%);background-size:var(--mw,100%) 100%;transition:width .08s}
+.meter i{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;opacity:.8}
+.mscale{display:flex;justify-content:space-between;width:100%;font-size:9px;color:var(--dim)}
+#splRef{color:var(--cy2);text-align:center;min-height:1.4em}
+.sndstats{grid-template-columns:repeat(3,1fr)}
+canvas.spec{width:100%;height:130px;display:block}
+canvas.hist{width:100%;height:90px;display:block;margin-top:8px}
+.calrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.calrow input{width:80px;background:#04171c;border:1px solid var(--line);padding:5px 6px}
 .tabs{display:flex;gap:4px;margin-bottom:10px;flex-wrap:wrap}
 .tabs button{background:none;border:1px solid var(--line);color:var(--dim);padding:5px 12px;cursor:pointer;letter-spacing:.15em;font-size:11px}
 .tabs button.a{color:var(--cy);border-color:var(--cy)}
@@ -136,6 +153,44 @@ input[type=range]{width:100%;accent-color:var(--cy)}
     </div>
   </section>
 
+  <section class="snd panel">
+    <div class="ttl"><span>SONÓMETRO // NÍVEL SONORO PONDERADO A</span><span id="splCal">não calibrado</span></div>
+    <div class="sndgrid">
+      <div>
+        <div class="splbig">
+          <b id="splNow">--</b>
+          <span class="splunit">dB(A) · <span id="splW">FAST 125 ms</span></span>
+          <div class="meter"><div id="splBar"></div><i id="splMaxMark" style="left:0"></i></div>
+          <div class="mscale"><span>20</span><span>40</span><span>60</span><span>80</span><span>100</span><span>120</span></div>
+          <div id="splRef">microfone desligado</div>
+        </div>
+        <div class="stats sndstats">
+          <div class="stat"><span>LAeq</span><b id="splLeq">—</b></div>
+          <div class="stat"><span>MÁX</span><b id="splMax">—</b></div>
+          <div class="stat"><span>MÍN</span><b id="splMin">—</b></div>
+          <div class="stat"><span>DOSE NIOSH</span><b id="splDose">—</b></div>
+          <div class="stat"><span>PROJ. 8 h</span><b id="splProj">—</b></div>
+          <div class="stat"><span>TEMPO</span><b id="splTime">0:00</b></div>
+        </div>
+      </div>
+      <div>
+        <div class="ttl"><span>ESPECTRO 1/3 OITAVA · dB(Z)</span><span id="splPeakF"></span></div>
+        <canvas class="spec" id="splSpec"></canvas>
+        <div class="ttl" style="margin-top:8px"><span>HISTÓRICO 60 s · dB(A)</span><span id="splHz"></span></div>
+        <canvas class="hist" id="splHist"></canvas>
+      </div>
+    </div>
+    <div class="calrow">
+      <button class="btn sm" id="splGo">Ligar microfone</button>
+      <button class="btn sm" id="splFS">Fast / Slow</button>
+      <button class="btn sm" id="splRst">Zerar Leq e dose</button>
+      <span class="hint" style="margin:0">Calibrar: o sonómetro de referência marca</span>
+      <input type="number" id="splRefIn" min="20" max="130" step="0.1" placeholder="dB">
+      <button class="btn sm am" id="splCalGo">Calibrar</button>
+      <button class="btn sm" id="splCalRst">Repor</button>
+    </div>
+  </section>
+
   <section class="cfg panel">
     <div class="tabs">
       <button data-t="tMap" class="a">MAPEAMENTO</button>
@@ -192,6 +247,8 @@ input[type=range]{width:100%;accent-color:var(--cy)}
         <b style="color:var(--cy)">Pipeline</b>: DeviceMotion (3 eixos) → passa-alto de 1ª ordem por eixo (tira gravidade e deriva) → módulo |a| → estimativa robusta do ruído (mediana + MAD sobre ~3 s, só com a mesa quieta) → limiar = mediana + k·1.4826·MAD → detetor de onset com janela de pico de 45 ms → período refratário desde o início do impacto → seguidor de envolvente com τ aprendido da tua mesa (mede o decaimento de cada toque isolado; um salto 2× acima do decaimento esperado é um impacto novo, mesmo durante a ressonância) → classificador de manuseamento (energia acima do limiar &gt; 400 ms = pegaste no telemóvel, sequência anulada).<br>
         <b style="color:var(--cy)">Ritmo</b>: intervalos entre toques; uma pausa &gt; max(330 ms, 1.7 × menor intervalo) separa grupos. Ritmos aprendidos: intervalos normalizados pela duração total, comparados por erro absoluto médio (tolerância 0.09) e razão de andamento 0.55–1.8.<br>
         <b style="color:var(--cy)">Anti-auto-disparo</b>: enquanto o sistema fala ou apita, o detetor fica surdo. Sem isto o altifalante faz vibrar o telemóvel e ele "ouve-se" a si próprio.<br>
+        <b style="color:var(--cy)">Sonómetro</b>: microfone sem cancelamento de eco, sem supressão de ruído e sem ganho automático (senão o telemóvel "achata" o som e mente). RMS em blocos de 2048 amostras → fração de energia ponderada A calculada no espectro com a curva IEC 61672 → média exponencial Fast (125 ms) ou Slow (1 s) → dB(A). LAeq = média de energia, não de decibéis. A dose usa o critério NIOSH: 85 dB(A) durante 8 h = 100 %, e cada +3 dB reduz o tempo permitido para metade. Enquanto o Jarvis fala, a medição do Leq e da dose fica em pausa. Sem calibração o valor absoluto pode errar ±5–10 dB; o relativo (mais alto/mais baixo) é fiável. Os microfones de telemóvel saturam por volta dos 100–110 dB.<br>
+        <b style="color:var(--cy)">Fontes</b>: Diretiva 2003/10/CE (ruído no trabalho; valores de ação 80 e 85 dB(A), limite 87 dB(A) LEX,8h; em Portugal transposta pelo DL 182/2006). NIOSH, Criteria for a Recommended Standard: Occupational Noise Exposure, DHHS (NIOSH) 98-126, 1998. OMS, Environmental Noise Guidelines for the European Region, 2018. IEC 61672-1:2013, curva de ponderação A.<br>
         <b style="color:var(--cy)">Limites reais</b>: o browser só dá o acelerómetro com a página aberta e o ecrã ligado (por isso o wake-lock). No iPhone exige HTTPS e um toque no botão para dar autorização. A amostragem anda pelos 60 Hz no iOS e 100–200 Hz no Android, por isso mesas muito macias ou toques muito longe do telemóvel falham, e em mesas que ressoam muito (vidro, tampos finos) rufos abaixo de ~150 ms entre toques confundem-se com o eco.
       </div>
     </div>
@@ -215,7 +272,7 @@ function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v 
 const DEFAULTS = {
   sens: 7, endGap: 550, strong: 2.2, refractory: 100, autoSleep: 90, wake: '2',
   voice: '', rate: 1.05,
-  map: { '1': 'ouvir', '2': 'horas', '3': 'dormir', '4': 'timer5', '1·1': 'estado', '1·2': 'crono', '2·1': 'meteo', '2·2': 'data', '1!': 'silencio' },
+  map: { '1': 'ouvir', '2': 'horas', '3': 'dormir', '4': 'timer5', '1·1': 'estado', '1·2': 'crono', '2·1': 'meteo', '2·2': 'data', '3·1': 'ruido', '1!': 'silencio' },
   templates: []
 };
 const CODES = ['1', '2', '3', '4', '5', '1·1', '1·2', '2·1', '2·2', '1·1·1', '3·1', '1·3', '1!'];
@@ -513,6 +570,7 @@ const ACTIONS = {
   estado:   { label: 'Relatório do sistema',    run: () => report() },
   crono:    { label: 'Cronómetro iniciar/parar', run: () => stopwatch() },
   timer5:   { label: 'Temporizador 5 min',      run: () => startTimer(300) },
+  ruido:    { label: 'Medir ruído (dB)',        run: () => sayNoise() },
   timer25:  { label: 'Foco 25 min (pomodoro)',  run: () => startTimer(1500, 'Bloco de foco terminado. Faz uma pausa.') },
   silencio: { label: 'Silêncio / cancelar tudo', run: () => cancelAll() },
   dormir:   { label: 'Dormir',                  run: () => sleep() },
@@ -613,6 +671,7 @@ function intent(raw) {
   if (/foco|pomodoro|concentr/.test(t)) return ACTIONS.timer25.run();
   if (/cancela|para|silencio|cala/.test(t)) return cancelAll();
   if (/dorm|desliga|adeus|tchau|ate logo/.test(t)) return sleep();
+  if (/decib|ruido|barulho|sonometro|nivel sonoro/.test(t)) return sayNoise();
   if (/obrigad/.test(t)) return say('Sempre às ordens.');
   if (/quem es|como te chamas/.test(t)) return say('Sou o Jarvis, versão toque. Ouço a tua mesa.');
   say('Não percebi. Repete ou usa um padrão de toques.', 'w');
@@ -935,7 +994,172 @@ function drawTimeline(p) {
   $('#tlinfo').textContent = `${p.n} toque${p.n > 1 ? 's' : ''} · ${Math.round(p.total)} ms → ${ui.learn ? 'gravação' : (ACTIONS[act] || ACTIONS.nada).label}`;
 }
 
-(function loop(t) { drawReactor(t); drawScope(); ui.energy *= 0.97; requestAnimationFrame(loop); })(0);
+/* =========================================================================
+   12. sonómetro
+   ========================================================================= */
+// ponderação A (IEC 61672-1), em dB
+function aWeight(f) {
+  const f2 = f * f;
+  const ra = (12194 ** 2 * f2 * f2) / ((f2 + 20.6 ** 2) * Math.sqrt((f2 + 107.7 ** 2) * (f2 + 737.9 ** 2)) * (f2 + 12194 ** 2));
+  return 20 * Math.log10(ra) + 2.0;
+}
+const BANDS = [25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000];
+const DEF_OFFSET = 103; // dBFS → dB SPL aproximado para um telemóvel sem AGC
+const SPL = {
+  on: false, an: null, stream: null, td: null, fd: null, wA: null, bandBins: [],
+  slow: false, ms: 0, level: NaN, offset: cfg.splOffset ?? DEF_OFFSET,
+  leqE: 0, leqT: 0, max: -Infinity, min: Infinity, dose: 0, t0: 0, last: 0, warm: 0,
+  hist: [], histT: 0, bands: new Float32Array(BANDS.length), peakF: 0,
+
+  async start() {
+    if (this.on) return true;
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Este browser não dá acesso ao microfone.');
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') await actx.resume();
+    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const src = actx.createMediaStreamSource(this.stream);
+    this.an = actx.createAnalyser(); this.an.fftSize = 2048; this.an.smoothingTimeConstant = 0;
+    src.connect(this.an); // não liga às colunas: não há realimentação
+    const n = this.an.frequencyBinCount, df = actx.sampleRate / this.an.fftSize;
+    this.td = new Float32Array(this.an.fftSize); this.fd = new Float32Array(n); this.wA = new Float32Array(n);
+    for (let i = 1; i < n; i++) this.wA[i] = 10 ** (aWeight(i * df) / 10);
+    this.bandBins = BANDS.map(fc => [Math.max(1, Math.floor(fc / 2 ** (1 / 6) / df)), Math.min(n - 1, Math.ceil(fc * 2 ** (1 / 6) / df))]);
+    this.df = df; this.on = true; this.t0 = this.last = performance.now(); this.warm = this.t0 + 800;
+    const tr = this.stream.getAudioTracks()[0], st = tr.getSettings ? tr.getSettings() : {};
+    log(`microfone: ${tr.label || 'predefinido'} · ${actx.sampleRate} Hz · AGC ${st.autoGainControl ? 'LIGADO (valores pouco fiáveis)' : 'desligado'}`, st.autoGainControl ? 'w' : 'ok');
+    $('#splGo').textContent = 'Desligar microfone'; $('#splHz').textContent = `${actx.sampleRate / 1000} kHz · bloco ${Math.round(2048 / actx.sampleRate * 1000)} ms`;
+    return true;
+  },
+  stop() {
+    this.stream?.getTracks().forEach(t => t.stop()); this.on = false; this.level = NaN;
+    $('#splGo').textContent = 'Ligar microfone'; $('#splRef').textContent = 'microfone desligado'; $('#splNow').textContent = '--';
+  },
+  reset() { this.leqE = this.leqT = this.dose = 0; this.max = -Infinity; this.min = Infinity; this.t0 = performance.now(); this.hist = []; },
+
+  tick(now) {
+    if (!this.on) return;
+    const dt = Math.min(0.25, (now - this.last) / 1000); this.last = now;
+    if (dt <= 0) return;
+    this.an.getFloatTimeDomainData(this.td);
+    let sq = 0; for (let i = 0; i < this.td.length; i++) sq += this.td[i] * this.td[i];
+    const msZ = sq / this.td.length; // potência média do bloco, re 1.0 = 0 dBFS
+    // fração de energia que sobrevive à ponderação A (independente da janela da FFT)
+    this.an.getFloatFrequencyData(this.fd);
+    let pT = 0, pA = 0, pk = 0, pkI = 0;
+    for (let i = 1; i < this.fd.length; i++) { const p = 10 ** (this.fd[i] / 10); pT += p; pA += p * this.wA[i]; if (p > pk) { pk = p; pkI = i; } }
+    const msA = pT > 0 ? msZ * pA / pT : 0;
+    // bandas de 1/3 de oitava (dB Z)
+    for (let b = 0; b < BANDS.length; b++) {
+      let pb = 0; const [lo, hi] = this.bandBins[b]; for (let i = lo; i <= hi; i++) pb += 10 ** (this.fd[i] / 10);
+      const L = pT > 0 && pb > 0 ? 10 * Math.log10(msZ * pb / pT) + this.offset : 0;
+      this.bands[b] = this.bands[b] * 0.6 + Math.max(0, L) * 0.4;
+    }
+    this.peakF = pkI * this.df;
+    // ponderação temporal exponencial
+    const tau = this.slow ? 1 : 0.125;
+    this.ms += (msA - this.ms) * (1 - Math.exp(-dt / tau));
+    this.level = this.ms > 0 ? 10 * Math.log10(this.ms) + this.offset : NaN;
+    if (now < this.warm || !isFinite(this.level)) return;
+    // Leq e dose em pausa enquanto o próprio Jarvis faz barulho
+    const self = ui.speaking || engine.deaf;
+    if (!self) {
+      const LA = 10 * Math.log10(Math.max(msA, 1e-12)) + this.offset;
+      this.leqE += 10 ** (LA / 10) * dt; this.leqT += dt;
+      this.dose += dt / (8 * 3600 / 2 ** ((LA - 85) / 3)) * 100;
+      this.max = Math.max(this.max, this.level); this.min = Math.min(this.min, this.level);
+    }
+    if (now - this.histT > 250) { this.histT = now; this.hist.push(self ? null : this.level); if (this.hist.length > 240) this.hist.shift(); }
+  },
+  get leq() { return this.leqT > 0 ? 10 * Math.log10(this.leqE / this.leqT) : NaN; }
+};
+
+function noiseLabel(L) {
+  if (!isFinite(L)) return '—';
+  return L < 30 ? 'quarto silencioso de noite' : L < 40 ? 'biblioteca' : L < 50 ? 'escritório calmo' : L < 60 ? 'conversa tranquila' :
+    L < 70 ? 'conversa animada, televisão' : L < 80 ? 'restaurante cheio, aspirador' : L < 85 ? 'trânsito intenso · nível de ação 80 dB(A)' :
+    L < 95 ? 'risco auditivo com exposição prolongada' : L < 110 ? 'berbequim, mota, discoteca · limite do microfone' : 'limiar de dor · leitura saturada';
+}
+
+async function sayNoise() {
+  try {
+    if (!SPL.on) { await SPL.start(); say('A medir.'); await new Promise(r => setTimeout(r, 2500)); }
+    while (engine.deaf) await new Promise(r => setTimeout(r, 100));
+    await new Promise(r => setTimeout(r, 1200)); // deixa assentar depois da própria voz
+    const L = Math.round(SPL.level);
+    const lbl = noiseLabel(L).split(' · ')[0];
+    say(`${L} decibéis A. ${lbl[0].toUpperCase() + lbl.slice(1)}.${isFinite(SPL.leq) ? ' Média da sessão ' + Math.round(SPL.leq) + '.' : ''}${cfg.splCal ? '' : ' Valor aproximado, não calibrado.'}`);
+  } catch (e) { say('Sem acesso ao microfone.', 'e'); log(e.message, 'e'); }
+}
+
+const fmtDb = v => isFinite(v) ? v.toFixed(1) : '—';
+function splUI() {
+  const L = SPL.level, el = $('#splNow');
+  $('#splCal').textContent = cfg.splCal ? `calibrado · offset ${SPL.offset.toFixed(1)} dB` : 'não calibrado (±5–10 dB)';
+  $('#splCal').style.color = cfg.splCal ? 'var(--gr)' : 'var(--am)';
+  $('#splW').textContent = SPL.slow ? 'SLOW 1 s' : 'FAST 125 ms';
+  if (!SPL.on) return;
+  el.textContent = isFinite(L) ? L.toFixed(1) : '--';
+  el.className = L >= 85 ? 'danger' : L >= 70 ? 'hot' : '';
+  const pct = v => clamp((v - 20) / 100 * 100, 0, 100);
+  $('#splBar').style.width = pct(L) + '%'; $('#splBar').style.setProperty('--mw', (100 / Math.max(pct(L), 1) * 100) + '%');
+  if (isFinite(SPL.max)) $('#splMaxMark').style.left = pct(SPL.max) + '%';
+  $('#splRef').textContent = (ui.speaking || engine.deaf) ? 'pausa: o Jarvis está a falar' : noiseLabel(L);
+  $('#splLeq').textContent = fmtDb(SPL.leq); $('#splMax').textContent = fmtDb(SPL.max); $('#splMin').textContent = fmtDb(SPL.min);
+  $('#splDose').textContent = SPL.leqT ? (SPL.dose < 0.1 ? '<0.1' : SPL.dose.toFixed(SPL.dose < 10 ? 2 : 1)) + ' %' : '—';
+  const proj = SPL.leqT > 5 ? SPL.dose * (8 * 3600 / SPL.leqT) : NaN;
+  $('#splProj').textContent = isFinite(proj) ? (proj < 1 ? proj.toFixed(2) : Math.round(proj)) + ' %' : '—';
+  $('#splProj').style.color = proj >= 100 ? 'var(--rd)' : proj >= 50 ? 'var(--am)' : '';
+  $('#splTime').textContent = mmss((performance.now() - SPL.t0) / 1000);
+  $('#splPeakF').textContent = SPL.peakF ? 'pico ' + (SPL.peakF >= 1000 ? (SPL.peakF / 1000).toFixed(1) + ' kHz' : Math.round(SPL.peakF) + ' Hz') : '';
+}
+
+const spC = $('#splSpec'), spX = spC.getContext('2d'), hiC = $('#splHist'), hiX = hiC.getContext('2d');
+function drawSpl() {
+  // espectro
+  let d = fit(spC), W = spC.width, H = spC.height;
+  spX.clearRect(0, 0, W, H);
+  const lab = 14 * d, bw = W / BANDS.length, Y = v => (H - lab) - clamp((v - 10) / 100, 0, 1) * (H - lab - 4);
+  spX.strokeStyle = 'rgba(62,230,255,.08)';
+  for (const g of [30, 50, 70, 90]) { spX.beginPath(); spX.moveTo(0, Y(g)); spX.lineTo(W, Y(g)); spX.stroke(); }
+  spX.font = `${9 * d}px ui-monospace,monospace`; spX.textAlign = 'center';
+  BANDS.forEach((fc, i) => {
+    const v = SPL.on ? SPL.bands[i] : 0, x = i * bw, y = Y(v);
+    const g = spX.createLinearGradient(0, y, 0, H - lab);
+    const c = v >= 85 ? '255,77,94' : v >= 70 ? '255,178,56' : '62,230,255';
+    g.addColorStop(0, `rgba(${c},.95)`); g.addColorStop(1, `rgba(${c},.15)`);
+    spX.fillStyle = g; spX.fillRect(x + bw * 0.15, y, bw * 0.7, H - lab - y);
+    if ([31.5, 125, 500, 2000, 8000].includes(fc)) { spX.fillStyle = '#5d8a94'; spX.fillText(fc >= 1000 ? fc / 1000 + 'k' : fc, x + bw / 2, H - 3 * d); }
+  });
+  // histórico
+  d = fit(hiC); W = hiC.width; H = hiC.height;
+  hiX.clearRect(0, 0, W, H);
+  const Yh = v => H - 2 - clamp((v - 20) / 100, 0, 1) * (H - 4);
+  hiX.setLineDash([4 * d, 4 * d]);
+  for (const [lv, col] of [[85, 'rgba(255,77,94,.7)'], [70, 'rgba(255,178,56,.5)']]) { hiX.strokeStyle = col; hiX.beginPath(); hiX.moveTo(0, Yh(lv)); hiX.lineTo(W, Yh(lv)); hiX.stroke(); }
+  hiX.setLineDash([]); hiX.fillStyle = '#5d8a94'; hiX.font = `${9 * d}px ui-monospace,monospace`; hiX.fillText('85', 2 * d, Yh(85) - 2 * d); hiX.fillText('70', 2 * d, Yh(70) - 2 * d);
+  hiX.strokeStyle = '#3ee6ff'; hiX.lineWidth = 1.5 * d; hiX.beginPath();
+  let pen = false;
+  SPL.hist.forEach((v, i) => { const x = W - (SPL.hist.length - 1 - i) / 239 * W; if (v == null) { pen = false; return; } pen ? hiX.lineTo(x, Yh(v)) : hiX.moveTo(x, Yh(v)); pen = true; });
+  hiX.stroke();
+}
+
+$('#splGo').onclick = async () => {
+  if (SPL.on) return SPL.stop();
+  try { await SPL.start(); } catch (e) { log('microfone: ' + e.message, 'e'); $('#splRef').textContent = 'sem acesso ao microfone'; }
+};
+$('#splFS').onclick = () => { SPL.slow = !SPL.slow; splUI(); };
+$('#splRst').onclick = () => { SPL.reset(); log('sonómetro: Leq e dose a zero'); };
+$('#splCalGo').onclick = () => {
+  const ref = parseFloat($('#splRefIn').value);
+  if (!SPL.on || !isFinite(SPL.level)) return log('liga o microfone antes de calibrar', 'w');
+  if (!(ref >= 20 && ref <= 130)) return log('valor de referência entre 20 e 130 dB', 'w');
+  SPL.offset += ref - SPL.level; cfg.splOffset = SPL.offset; cfg.splCal = true; saveCfg(); SPL.reset();
+  log(`sonómetro calibrado: offset ${SPL.offset.toFixed(1)} dB`, 'ok');
+};
+$('#splCalRst').onclick = () => { SPL.offset = DEF_OFFSET; delete cfg.splOffset; cfg.splCal = false; saveCfg(); SPL.reset(); log('calibração reposta'); };
+setInterval(splUI, 150); splUI();
+
+(function loop(t) { drawReactor(t); drawScope(); SPL.tick(performance.now()); drawSpl(); ui.energy *= 0.97; requestAnimationFrame(loop); })(0);
 </script>
 </body>
 </html>
